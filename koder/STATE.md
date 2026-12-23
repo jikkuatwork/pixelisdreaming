@@ -1,5 +1,5 @@
 ---
-updated_at: "23 Dec 2026 | 06:15 PM IST"
+updated_at: "23 Dec 2026 | 05:04 PM IST"
 ---
 
 # Koder State
@@ -31,5 +31,9 @@ endless side-scroller. `README.md` owns how it works, file roles, traps and resu
 
 ## Future
 
-- Owner reviews the site and film, then posts the tweet.
-- Then 002: five seeds per size.
+- **Start here:** `koder/proposals/001_pixel_learns_to_dream/`. The site becomes a game that teaches a beginner to
+  build the model, told as Pixel's dream. Settle the story and lessons with the owner before building.
+- First probe: can the 14,568-number model train in the browser?
+- The owner loved the present version. Tweet, reply and film are in `~/scrap/`; not known to be posted.
+- Not checked: the film's sound by ear, and the site on a real phone.
+- 002 still matters: five seeds per size, before the lessons claim what a second layer does.
