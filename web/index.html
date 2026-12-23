@@ -3,100 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Scrollbrain: a tiny AI that dreams a game</title>
-<meta name="description" content="An endless side-scroller invented live by a language model with 12,792 numbers. Play it, then see how it works.">
-<meta property="og:title" content="Scrollbrain: a tiny AI that dreams a game">
-<meta property="og:description" content="This level doesn't exist yet. A language model with 12,792 numbers is inventing it as you run.">
-<meta property="og:image" content="https://scrollbrain.zyt.app/social.png">
-<meta property="og:url" content="https://scrollbrain.zyt.app/">
+<title>Pixel is dreaming</title>
+<meta name="description" content="Pixel is a very small AI. It is making up this game in its sleep, one slice at a time. Come and play in its dream.">
+<meta property="og:title" content="Pixel is dreaming">
+<meta property="og:description" content="Pixel is a very small AI. It is making up this game in its sleep. Come and play in its dream.">
+<meta property="og:image" content="https://pixelisdreaming.zyt.app/social.png">
+<meta property="og:url" content="https://pixelisdreaming.zyt.app/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffb070">
+<link rel="canonical" href="https://pixelisdreaming.zyt.app/">
 <link rel="icon" href="icon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <canvas id="game" role="img" aria-label="A pixel-art side-scrolling level, being invented as it scrolls"></canvas>
+  <canvas id="game" role="img" aria-label="Pixel, a small white creature in a blue nightcap, running through a dream"></canvas>
   <div class="title">
-    <h1>This level doesn't exist yet</h1>
-    <p>A tiny language model is inventing it, one column at a time, just before you get there.</p>
+    <h1>Shh. Pixel is dreaming.</h1>
+    <p>Pixel is a very small AI. It is making up everything you see, right now, in its sleep.</p>
   </div>
   <p id="say" role="status"></p>
 </header>
 
 <main>
-<div class="controls">
-  <div class="wrap">
-    <button id="jump" class="hot">Jump</button>
-    <button id="auto" aria-pressed="true">Self-play</button>
-    <button id="play">Pause</button>
-    <button id="fresh">New world</button>
-    <button id="sound" aria-pressed="false">Sound</button>
-    <p class="score"><span id="dist">0 columns</span> <span id="coins">0 coins</span> <span id="breaks">0 rule breaks</span></p>
-  </div>
+<div class="controls wrap">
+  <button id="jump" class="hot">Jump</button>
+  <button id="auto" aria-pressed="true">Sleepwalk</button>
+  <button id="play">Pause</button>
+  <button id="fresh">New dream</button>
+  <button id="sound" aria-pressed="false">Sound</button>
+  <p class="score"><span id="dist">0 steps</span> <span id="coins">0 coins</span> <span id="dragons">0 dragons</span> <span id="breaks">0 slips</span></p>
 </div>
 
-<section class="s1"><div class="wrap">
-  <h2>A level is a sentence</h2>
-  <p>A chatbot writes one word at a time. It reads what is there, guesses what comes next, adds it, and repeats.</p>
-  <p>This does exactly that, but its words are <strong>columns of a game</strong>: some ground, a coin, half a pipe.</p>
-  <div id="write" class="tiles"></div>
-  <button id="write-next">Write the next column</button>
-  <p class="small">The columns come from the model, running on your device now. The sentence is only there to compare.</p>
+<section class="bedroom"><div class="wrap two">
+  <canvas id="bed" role="img" aria-label="Pixel asleep in bed under a window, with dream bubbles floating up"></canvas>
+  <div>
+    <h2>Hi. I'm Pixel.</h2>
+    <p>I'm fast asleep. That up there is my dream.</p>
+    <p>Nobody drew it. I make up each slice just before I step on it, so no two dreams are the same. You can make me jump, but I choose what comes next.</p>
+  </div>
 </div></section>
 
-<section class="s2"><div class="wrap">
+<section><div class="wrap">
+  <h2>I dream one slice at a time</h2>
+  <p>I can't see where a dream is going. I look at what just happened, guess the next thin slice, and add it on. Then I do it again.</p>
+  <p>Chatbots work the same way. They just use words.</p>
+  <div id="write" class="tiles"></div>
+  <button id="write-next">Dream the next slice</button>
+  <p class="small">I'm dreaming these slices now, on your device. The sentence is only there to compare.</p>
+</div></section>
+
+<section><div class="wrap">
   <h2>You try it</h2>
-  <p>Guessing the next column is the model's whole job. Here is the end of a level. What comes next?</p>
-  <canvas id="quiz" class="strip" role="img" aria-label="The end of a level, then a question mark"></canvas>
+  <p>This is as far as I've dreamed. What do you think comes next?</p>
+  <canvas id="quiz" class="strip" role="img" aria-label="The end of a dream, then a question mark"></canvas>
   <div id="options"></div>
   <p id="verdict" role="status"></p>
-  <button id="quiz-next" hidden>Next one</button>
+  <button id="quiz-next" hidden>Another one</button>
 </div></section>
 
-<section class="s3"><div class="wrap">
-  <h2>It starts out knowing nothing</h2>
-  <p>Nobody told it the rules. It saw levels, guessed the next column, and was nudged a little towards the right answer. Then it did that about 18 million times.</p>
-  <p>Drag the slider to see what it could write at each point, and watch the doors. For a long time it only guesses their colour. Then, quite suddenly, it gets it.</p>
-  <canvas id="learn" class="strip" role="img" aria-label="A level written by the model at this point in its training"></canvas>
-  <div class="slider">
-    <canvas id="curve" aria-hidden="true"></canvas>
-    <input id="step" type="range" min="0" value="0" step="1" aria-label="Point in training">
-  </div>
+<section><div class="wrap">
+  <h2>My first dreams made no sense</h2>
+  <p>Nobody told me any rules. I was shown thousands of dreams and guessed each next slice, about 28 million times. My mistakes changed me, a little at a time.</p>
+  <p>Drag the moon to visit my old dreams.</p>
+  <canvas id="learn" class="strip" role="img" aria-label="A dream from this point in Pixel's training"></canvas>
+  <input id="step" type="range" min="0" value="0" step="1" aria-label="How much Pixel has practised">
   <p id="learn-note" role="status"></p>
-  <button id="learn-play">Play the game with this brain</button>
+  <button id="learn-play">Step inside this dream</button>
 </div></section>
 
-<section class="s4"><div class="wrap">
-  <h2>The one thing it has to remember</h2>
-  <p>Most of a level can be guessed from the last column or two. Doors can't. A door must match the colour of the last key, and that key may be 20 columns back.</p>
-  <p>Pink shows where the model looked when it chose the door.</p>
+<section><div class="wrap">
+  <h2>The hard part is remembering</h2>
+  <p>Ground is easy. Stories are hard. If I find a red key, I owe you a red door. If it starts to rain, the sun has to come back. And there can be no dragon until I've found a sword.</p>
+  <p>Pick a moment. The pink bars show how hard I looked at each slice before I dreamed it.</p>
+  <div id="moments" class="row" role="group" aria-label="Choose a moment"></div>
+  <canvas id="moment" class="strip" role="img" aria-label="Part of a dream, with bars showing where Pixel looked"></canvas>
+  <p id="moment-note" role="status"></p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>How small can a dreamer be?</h2>
+  <p>These are my cousins. We all practised for just as long. Goldfish only ever sees one slice. Tiny can look back, but loses the thread. Small surprised me: it keeps up with me almost all the time.</p>
   <div id="brains" role="group" aria-label="Choose a brain"></div>
-  <canvas id="door" class="strip" role="img" aria-label="A key, a door, and where the model looked"></canvas>
-  <p id="door-note" role="status"></p>
-  <button id="door-next">Make another door</button>
+  <dl id="rules"></dl>
+  <button id="brain-play">Step inside this dream</button>
 </div></section>
 
-<section class="s5"><div class="wrap">
-  <h2>This is the whole brain</h2>
-  <p>A model is a pile of numbers. Here is every one of them, a dot each. Brighter dots are further from zero; <span class="gold">gold</span> is above it and <span class="teal">teal</span> is below.</p>
-  <canvas id="dots" role="img" aria-label="12,792 coloured dots, one for each number in the model"></canvas>
-  <p>Printed at one millimetre a dot, this brain is about the size of a slice of bread. GPT-3, with 175 billion numbers, would cover around 24 football pitches. The idea is the same. The rest is size.</p>
+<section><div class="wrap">
+  <h2>This is all of me</h2>
+  <p>My whole brain is <span id="count"></span> numbers. Here they all are, one dot each. <span class="gold">Gold</span> is above zero, <span class="teal">teal</span> is below, and the bright ones are the strongest.</p>
+  <canvas id="dots" role="img" aria-label="Every number in Pixel's brain as a coloured dot"></canvas>
+  <p id="size-note"></p>
 </div></section>
 
-<section class="s6"><div class="wrap">
-  <h2>Make your own</h2>
-  <p>It is one short Python file to train it and a plain web page to play it. Training takes a few minutes on an ordinary laptop, with no graphics card.</p>
-<pre><code>git clone https://github.com/jikkuatwork/scrollbrain
-cd scrollbrain
+<section><div class="wrap">
+  <h2>Raise your own Pixel</h2>
+  <p>I'm one short Python file and a plain web page. You can train me on an ordinary computer, with no graphics card.</p>
+<pre><code>git clone https://github.com/jikkuatwork/pixelisdreaming
+cd pixelisdreaming
 pip install torch numpy
 python train.py</code></pre>
-  <p>Then open <code>web/index.html</code>. Try adding a rule of your own, and see how big a brain it takes to learn it.</p>
-  <p><a class="button" href="https://github.com/jikkuatwork/scrollbrain">Get the code on GitHub</a></p>
-  <h3>What we don't know yet</h3>
-  <p>In our tests, brains just a little smaller than this one got about three doors in four wrong, while this one rarely misses. That looks like a sudden jump. But we trained each size only once, so treat it as a clue, not a fact. The code to test it properly is included.</p>
+  <p>Then open <code>web/index.html</code>. Invent a rule of your own, and see how big a brain it takes to dream it.</p>
+  <p><a class="button" href="https://github.com/jikkuatwork/pixelisdreaming">Get the code on GitHub</a></p>
+  <p class="small">Each brain here was trained only once, so take the scores as a good hint, not proof.</p>
 </div></section>
 </main>
 

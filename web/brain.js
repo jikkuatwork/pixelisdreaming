@@ -13,7 +13,7 @@ const Brain = (() => {
     }
     return out;
   }
-  const open = m => ({ ...m, tok: unpack(m.tok), pos: unpack(m.pos),
+  const open = m => ({ ...m, tok: unpack(m.tok),
     blocks: m.blocks.map(b => Object.fromEntries(Object.entries(b).map(([k, t]) => [k, unpack(t)]))) });
 
   const mul = (W, x, rows) => {
@@ -23,38 +23,36 @@ const Brain = (() => {
   };
   const norm = x => { let s = 0; for (const v of x) s += v * v; s = Math.sqrt(s / x.length + 1e-5); return x.map(v => v / s); };
 
-  /* Read the recent columns and score every possible next one.
-     att = how hard the newest column looked at each earlier one. */
-  function think(m, ids) {
-    ids = ids.slice(-m.ctx);
-    const d = m.d, T = ids.length, H = m.heads, hd = d / H, att = new Float32Array(T);
-    let X = ids.map((t, p) => Float32Array.from({ length: d }, (_, i) => m.tok[t * d + i] + m.pos[p * d + i]));
-    for (const b of m.blocks) {
-      const Q = X.map(x => mul(b.qkv, norm(x), 3 * d));          // query, key and value, side by side
-      X = X.map((x, t) => {
-        const mix = new Float32Array(d);
+  /* A reader goes through a dream one column at a time and keeps notes (a key and a value per head)
+     on the last ctx columns, so nothing is ever read twice. */
+  class Reader {
+    constructor(m) { this.m = m; this.notes = m.blocks.map(() => []); }
+    read(id) {                                                   // returns scores, and att: how hard it looked n columns back
+      const m = this.m, d = m.d, H = m.heads, hd = d / H, att = new Float32Array(m.ctx);
+      let x = m.tok.slice(id * d, id * d + d);
+      m.blocks.forEach((b, layer) => {
+        const q = mul(b.qkv, norm(x), 3 * d), notes = this.notes[layer]; notes.push(q); if (notes.length > m.ctx) notes.shift();
+        const n = notes.length, mix = new Float32Array(d), a = new Float32Array(n);
         for (let h = 0; h < H; h++) {                            // look back
-          const a = []; let top = -1e9, sum = 0;
-          for (let s = 0; s <= t; s++) {
-            let z = 0;
-            for (let i = 0; i < hd; i++) z += Q[t][h * hd + i] * Q[s][d + h * hd + i];
-            a.push(z /= Math.sqrt(hd)); top = Math.max(top, z);
+          let top = -1e9, sum = 0;
+          for (let s = 0; s < n; s++) {
+            const p = notes[s]; let z = 0;
+            for (let i = h * hd; i < h * hd + hd; i++) z += q[i] * p[d + i];
+            a[s] = z = z / Math.sqrt(hd) + b.far[h * m.ctx + n - 1 - s]; if (z > top) top = z;
           }
-          for (let s = 0; s <= t; s++) sum += a[s] = Math.exp(a[s] - top);
-          for (let s = 0; s <= t; s++) {
-            const w = a[s] / sum;
-            if (t === T - 1) att[s] = Math.max(att[s], w);
-            for (let i = 0; i < hd; i++) mix[h * hd + i] += w * Q[s][2 * d + h * hd + i];
+          for (let s = 0; s < n; s++) sum += a[s] = Math.exp(a[s] - top);
+          for (let s = 0; s < n; s++) {
+            const w = a[s] / sum, p = notes[s]; if (w > att[n - 1 - s]) att[n - 1 - s] = w;
+            for (let i = h * hd; i < h * hd + hd; i++) mix[i] += w * p[2 * d + i];
           }
         }
         const y = mul(b.out, mix, d).map((v, i) => v + x[i]);    // think
         const u = mul(b.up, norm(y), 2 * d).map(v => Math.max(0, v));
-        return mul(b.down, u, d).map((v, i) => v + y[i]);
+        x = mul(b.down, u, d).map((v, i) => v + y[i]);
       });
+      const scores = mul(m.tok, norm(x), V.length);
+      return { scores, att };
     }
-    const e = norm(X[T - 1]);
-    const scores = V.map((_, k) => { let s = 0; for (let i = 0; i < d; i++) s += m.tok[k * d + i] * e[i]; return s; });
-    return { scores, att };
   }
 
   // "3:pipeL2" becomes { c:'3:pipeL2', h:3, k:'pipeL', n:2 }
@@ -65,43 +63,57 @@ const Brain = (() => {
     return { c, h: +a, k: m[1], n: +m[2] };
   }
 
-  /* Rule checker. Must agree with broken() in train.py. Returns what went wrong, in words. */
-  const newCheck = () => ({ run: 0, h: 0, key: null });
-  function inspect(chk, last, p) {
-    const bad = [];
-    if (p.k[0] === 'g') { if (++chk.run === 5) bad.push('a pit too wide to jump'); }
-    else { chk.run = 0; if (chk.h && Math.abs(p.h - chk.h) > 2) bad.push('a cliff that is too steep'); chk.h = p.h; }
-    if (last) {
-      if (last.k === 'pipeL' && p.c !== last.c.replace('pipeL', 'pipeR') || p.k === 'pipeR' && last.c !== p.c.replace('pipeR', 'pipeL')) bad.push('half a pipe');
-      if (p.k === 'step' && p.n > 1 && last.c !== p.h + ':step' + (p.n - 1)) bad.push('broken stairs');
-    }
-    if (p.k === 'key') chk.key = p.n;
-    if (p.k === 'door') { if (chk.key !== p.n) bad.push('a ' + KEYS[p.n] + ' door without its key'); chk.key = null; }
-    return bad[0];
+  /* The dream's rules. Must agree with broken() in train.py. Calls bad(rule, words) for every slip. */
+  const newCheck = () => ({ run: 0, h: 0, key: null, rain: false, quest: 'sword', portal: null });
+  function inspect(s, cols, p, bad) {
+    const last = cols[cols.length - 1], was = last ? last.k : '', third = cols[cols.length - 3];
+    if (!p.h) { if (++s.run === (s.portal === null ? 5 : 13)) bad('shape', 'a hole too wide to cross'); }
+    else { s.run = 0; if (s.h && Math.abs(p.h - s.h) > 2) bad('shape', 'a cliff that is too steep'); s.h = p.h; }
+    if (was === 'pipeL' || p.k === 'pipeR') if (was !== 'pipeL' || last.c.replace('pipeL', 'pipeR') !== p.c) bad('shape', 'half a pipe');
+    if (p.k === 'step' && p.n > 1 && last.c !== p.h + ':step' + (p.n - 1)) bad('shape', 'broken stairs');
+    if (p.k === 'key') s.key = p.n;
+    if (p.k === 'door') { if (s.key !== p.n) bad('door', 'a ' + KEYS[p.n] + ' door without its key'); s.key = null; }
+    if (s.portal !== null && p.h) { if (p.k !== 'out' || p.n !== s.portal) bad('portal', 'a portal that leads nowhere'); s.portal = null; }
+    else if (p.k === 'out') bad('portal', 'a way out with no way in');
+    if (p.k === 'in') s.portal = p.n;
+    if ((p.k === 'rain' || p.k === 'flower') && s.rain) bad('weather', p.k === 'rain' ? 'rain on top of rain' : 'a flower open in the rain');
+    if (['sun', 'puddle', 'cloud'].includes(p.k) && !s.rain) bad('weather', p.k === 'sun' ? 'a second sun' : 'a ' + p.k + ' with no rain');
+    if (p.k === 'rain' || p.k === 'sun') s.rain = p.k === 'rain';
+    const struck = !!third && third.k === 'cloud'; if (struck !== (p.k === 'bolt')) bad('thunder', struck ? 'thunder with no lightning' : 'lightning from nowhere');
+    if (was === 'drag' && last.n < 3 || p.k === 'drag' && p.n > 1) if (was !== 'drag' || p.k !== 'drag' || p.n !== last.n + 1) bad('dragon', 'a piece of dragon');
+    if (p.k === 'sword') { if (s.quest !== 'sword') bad('dragon', 'one sword too many'); s.quest = 'dragon'; }
+    if (p.k === 'drag' && p.n === 1) { if (s.quest !== 'dragon') bad('dragon', 'a dragon before the sword'); s.quest = 'princess'; }
+    if (p.k === 'princess') { if (s.quest !== 'princess') bad('princess', 'a princess before the dragon'); s.quest = 'sword'; }
   }
 
-  /* Choose the next column: turn scores into chances, then roll the dice. */
-  function next(m, cols, temp = .8, rnd = Math.random) {
-    const r = think(m, cols.slice(-48).map(c => ID[c.c])), top = Math.max(...r.scores);
-    const P = r.scores.map(v => Math.exp((v - top) / temp)), sum = P.reduce((a, b) => a + b);
-    let u = rnd() * sum, i = 0;
-    while ((u -= P[i]) > 0 && i < P.length - 1) i++;
-    return { col: parse(V[i]), att: r.att, chance: Object.fromEntries(P.map((v, k) => [V[k], v / sum])) };
-  }
-
-  // A run of columns that remembers what it needs to check the rules.
+  /* A dream: its columns, what the rules need to know, and the reader dreaming it. */
   class World {
-    constructor() { this.cols = []; this.chk = newCheck(); for (const i of DATA.start) this.add(parse(V[i])); }
-    add(p) { p.bad = inspect(this.chk, this.cols[this.cols.length - 1], p); this.cols.push(p); return p; }
-    grow(m, temp, rnd) { const r = next(m, this.cols, temp, rnd); this.add(r.col); return r; }
+    constructor() { this.cols = []; this.chk = newCheck(); this.slips = []; for (const i of DATA.start) this.add(parse(V[i])); }
+    add(p) {
+      inspect(this.chk, this.cols, p, (rule, words) => { p.bad ||= words; p.rule ||= rule; this.slips.push([rule, words]); });
+      p.wet = this.chk.rain; this.cols.push(p); return p;
+    }
+    guess(m, temp = .8) {                                        // chances for the next column, without choosing one
+      if (this.m !== m) { this.m = m; this.reader = new Reader(m); this.at = Math.max(0, this.cols.length - 200); }
+      while (this.at < this.cols.length) this.now = this.reader.read(ID[this.cols[this.at++].c]);
+      const { scores, att } = this.now, top = Math.max(...scores), P = Array.from(scores, v => Math.exp((v - top) / temp)), sum = P.reduce((a, b) => a + b);
+      return { att, P: P.map(v => v / sum), chance: c => P[ID[c]] / sum };
+    }
+    grow(m, temp, rnd = Math.random) {                           // turn scores into chances, then roll the dice
+      const g = this.guess(m, temp); let u = rnd(), i = 0;
+      while ((u -= g.P[i]) > 0 && i < g.P.length - 1) i++;
+      return { col: this.add(parse(V[i])), att: g.att };
+    }
   }
 
   // Repeatable dice, so two brains can be compared on the same rolls.
   const dice = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
   const models = Object.fromEntries(Object.entries(DATA.models).map(([k, m]) => [k, open(m)]));
-  const label = c => ({ flat: 'ground', gap: 'pit', gapc: 'coin pit', coin: 'coin', enemy: 'enemy', spike: 'spikes', brick: 'brick',
-    prize: 'prize', pipeL: 'pipe', pipeR: 'pipe', step: 'stair' })[c.k] || KEYS[c.n] + ' ' + c.k;
-  const drift = m => Math.max(...think(m, DATA.start).scores.map((v, i) => Math.abs(v - m.check[i])));
-  return { V, KEYS, models, open, think, next, parse, World, dice, label, drift };
+  const NAMES = { flat: 'ground', gap: 'hole', gapc: 'coin', coin: 'coin', enemy: 'grump', spike: 'spikes', brick: 'brick', prize: 'prize',
+    pipeL: 'pipe', pipeR: 'pipe', step: 'stair', rain: 'rain', sun: 'sun', puddle: 'puddle', flower: 'flower', cloud: 'storm', bolt: 'lightning',
+    fire: 'fireball', sword: 'sword', drag: 'dragon', princess: 'princess' };
+  const label = c => NAMES[c.k] || KEYS[c.n] + ' ' + ({ in: 'portal', out: 'portal' }[c.k] || c.k);
+  function drift(m) { const r = new Reader(m); let z; for (const i of DATA.start) z = r.read(i); return Math.max(...z.scores.map((v, i) => Math.abs(v - m.check[i]))); }
+  return { V, KEYS, models, open, parse, World, dice, label, drift };
 })();

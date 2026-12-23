@@ -13,99 +13,133 @@ from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 import torch, torch.nn as nn, torch.nn.functional as F
 
-# ---------- 1. The training data: levels from a simple rule book ----------
+# ---------- 1. The training data: dreams from a simple rule book ----------
 # One token = one column. "3:enemy" = ground 3 tiles high with an enemy on it.
 # The model never sees these rules, only the columns they produce.
+# Four stories run at once, each at its own pace, so the model has to keep track of all of them:
+#   key, then a door of the same colour            rain, then puddles and thunder, then sun
+#   a portal in, then out by the same colour       sword, then dragon, then princess
 
 def level(rng, n):
     out, h = [], rng.randint(1, 5)
     put = lambda *k: out.extend(f"{h}:{x}" for x in k)
-    flat = lambda a, b: put(*["flat"] * rng.randint(a, b))
-    key, due = None, rng.randint(8, 16)          # keys and doors take turns
+    key, rain, quest = None, False, "sword"
+    key_at, rain_at, quest_at = rng.randint(8, 16), rng.randint(14, 40), rng.randint(10, 30)
+    def flat(a, b):                              # plain ground, dressed for the weather
+        for _ in range(rng.randint(a, b)):
+            r = rng.random(); put("puddle" if rain and r < .3 else "flower" if not rain and r < .15 else "flat")
     while len(out) < n:
-        if len(out) >= due:
+        if len(out) >= key_at:
             if key is None:
-                key = rng.randint(0, 2); put("flat", f"key{key}", "flat")
-                due = len(out) + rng.randint(5, 18)
+                key = rng.randint(0, 2); put("flat", f"key{key}", "flat"); key_at = len(out) + rng.randint(5, 18)
             else:                                # the door must match the key
-                put("flat", f"door{key}", "flat"); key = None
-                due = len(out) + rng.randint(8, 16)
+                put("flat", f"door{key}", "flat"); key = None; key_at = len(out) + rng.randint(8, 16)
+        if len(out) >= rain_at:
+            put("sun" if rain else "rain"); rain = not rain; rain_at = len(out) + rng.randint(18, 40)
+        if len(out) >= quest_at:                 # sword, then dragon, then princess, then a new dream
+            if quest == "sword": put("flat", "sword", "flat"); quest = "dragon"; quest_at = len(out) + rng.randint(8, 24)
+            elif quest == "dragon": put("flat", "flat", "drag1", "drag2", "drag3", "flat", "flat"); quest = "princess"; quest_at = len(out) + rng.randint(4, 12)
+            else: put("flat", "princess", "flat", "flat"); quest = "sword"; quest_at = len(out) + rng.randint(12, 30)
         r = rng.random()
-        if r < .16:                              # hill
+        if r < .13:                              # hill
             h = max(1, min(5, h + rng.choice([-2, -1, 1, 2]))); flat(2, 4)
-        elif r < .30:                            # pit, 2 to 4 wide, sometimes with coins
+        elif r < .24:                            # pit, 2 to 4 wide, sometimes with coins
             w = rng.randint(2, 4); put("flat")
             out += [f"gapc{h+3}" if rng.random() < .5 else "gap"] * w
             h = max(1, min(5, h + rng.choice([-1, 0, 0, 1]))); flat(2, 3)
-        elif r < .43:                            # pipe: left half, then right half
+        elif r < .33:                            # pipe: left half, then right half
             s = rng.choice([2, 3]); put("flat", f"pipeL{s}", f"pipeR{s}", "flat")
-        elif r < .57:                            # bricks alternate with prize blocks
+        elif r < .42:                            # bricks alternate with prize blocks
             put("flat", "brick", *["prize", "brick"] * rng.randint(1, 2), "flat")
-        elif r < .69:                            # staircase up, then a drop
+        elif r < .50:                            # staircase up, then a drop
             put("flat", "step1", "step2", "step3", "flat", "flat")
-        elif r < .81: put("flat", "flat", "enemy", "flat", "flat")
-        elif r < .89: put("flat", *["spike"] * rng.randint(1, 2), "flat")
+        elif r < .59: put("flat", "flat", "enemy", "flat", "flat")
+        elif r < .65: put("flat", *["spike"] * rng.randint(1, 2), "flat")
+        elif r < .73: put("flat", "flat", "fire", "flat", "flat")
+        elif r < .81:                            # a pit too wide to jump, crossed by portal
+            c = rng.randint(0, 2); put("flat", f"in{c}"); out += ["gap"] * rng.randint(5, 9)
+            h = max(1, min(5, h + rng.choice([-2, -1, 0, 1, 2]))); put(f"out{c}", "flat", "flat")
+        elif r < .91 and rain: put("flat", "cloud", "flat", "flat", "bolt", "flat", "flat")   # lightning, 3 after its cloud
         else: put(*["coin"] * rng.randint(3, 5))
         flat(0, 2)
     return out[:n]
 
+RULES = ["shape", "door", "portal", "weather", "thunder", "dragon", "princess"]
+
 def broken(cols):
-    """Count rule breaks in a finished level."""
-    bad = dict(pipe=0, stairs=0, pit=0, cliff=0, door=0); doors = 0
-    key, run, last_h = None, 0, None
+    """Read a whole dream from its first column. For each rule: [times broken, times it came up]."""
+    tally = {r: [0, 0] for r in RULES}; key, rain, quest, portal, run, last_h = None, False, "sword", None, 0, None
+    def check(rule, ok): tally[rule][0] += not ok; tally[rule][1] += 1
     for i, c in enumerate(cols):
-        if c.startswith("gap"):
-            run += 1; bad["pit"] += run == 5
-        else: run = 0
-        h, _, k = c.partition(":"); prev = cols[i-1] if i else ""
-        if k:
-            if last_h and abs(int(h) - last_h) > 2: bad["cliff"] += 1
+        h, _, k = c.partition(":"); prev = cols[i-1] if i else ""; was = prev.partition(":")[2]
+        if not k:                                # a pit: at most 4 wide, or 12 between portals
+            run += 1
+            if run == (13 if portal else 5): check("shape", False)
+        else:
+            run = 0
+            if last_h and abs(int(h) - last_h) > 2: check("shape", False)
             last_h = int(h)
-        if i and prev[1:7] == ":pipeL" and c != prev.replace("pipeL", "pipeR"): bad["pipe"] += 1
-        if i and k.startswith("pipeR") and prev != c.replace("pipeR", "pipeL"): bad["pipe"] += 1
-        if i and k in ("step2", "step3") and prev != f"{h}:step{int(k[4])-1}": bad["stairs"] += 1
-        if k.startswith("key"): key = k[3]
-        if k.startswith("door"):
-            if doors or key: bad["door"] += k[4] != key
-            doors += 1; key = None
-    return bad, doors
+        if was[:5] == "pipeL" or k[:5] == "pipeR": check("shape", prev.replace("pipeL", "pipeR") == c and was[:5] == "pipeL")
+        if k in ("step2", "step3"): check("shape", prev == f"{h}:step{int(k[4])-1}")
+        if k[:3] == "key": key = k[3]
+        if k[:4] == "door": check("door", k[4] == key); key = None
+        if portal and k: check("portal", k == "out" + portal); portal = None
+        elif k[:3] == "out": check("portal", False)
+        if k[:2] == "in": portal = k[2]
+        if k in ("rain", "flower"): check("weather", not rain)
+        if k in ("sun", "puddle", "cloud"): check("weather", rain)
+        if k in ("rain", "sun"): rain = k == "rain"
+        struck = i > 2 and cols[i-3][2:] == "cloud"
+        if struck or k == "bolt": check("thunder", struck and k == "bolt")
+        if was in ("drag1", "drag2") or k in ("drag2", "drag3"): check("dragon", was[:4] == k[:4] == "drag" and int(k[4]) == int(was[4]) + 1)
+        if k == "sword": check("dragon", quest == "sword"); quest = "dragon"
+        if k == "drag1": check("dragon", quest == "dragon"); quest = "princess"
+        if k == "princess": check("princess", quest == "princess"); quest = "sword"
+    return tally
 
 # ---------- 2. The model: an ordinary GPT, only very small ----------
 norm = lambda x: x / (x.pow(2).mean(-1, keepdim=True) + 1e-5).sqrt()
 
 class Block(nn.Module):
-    def __init__(s, d, heads):
-        super().__init__(); s.heads = heads
+    def __init__(s, d, heads, ctx):
+        super().__init__(); s.heads, s.ctx = heads, ctx
         s.qkv = nn.Linear(d, 3*d, bias=False); s.out = nn.Linear(d, d, bias=False)
         s.up = nn.Linear(d, 2*d, bias=False);  s.down = nn.Linear(2*d, d, bias=False)
-    def forward(s, x):
+        s.far = nn.Parameter(torch.zeros(heads, ctx))                 # how much each head cares about distance
+    def forward(s, x, past=None):
+        """Every column looks back at most ctx columns. `past` holds notes from earlier columns,
+        so a dream can grow one column at a time without rereading everything."""
         B, T, D = x.shape
         q, k, v = (t.view(B, T, s.heads, -1).transpose(1, 2) for t in s.qkv(norm(x)).chunk(3, -1))
-        a = F.scaled_dot_product_attention(q, k, v, is_causal=True)   # look back
+        if past is not None: k, v = torch.cat([past[0], k], 2)[:, :, -s.ctx-T+1:], torch.cat([past[1], v], 2)[:, :, -s.ctx-T+1:]
+        S = k.shape[2]; back = torch.arange(S-T, S)[:, None] - torch.arange(S)     # how many columns ago
+        bias = s.far[:, back.clamp(0, s.ctx-1)].masked_fill((back < 0) | (back >= s.ctx), -torch.inf)
+        a = F.scaled_dot_product_attention(q, k, v, attn_mask=bias[None])          # look back
         x = x + s.out(a.transpose(1, 2).reshape(B, T, D))
-        return x + s.down(F.relu(s.up(norm(x))))                      # think
+        return x + s.down(F.relu(s.up(norm(x)))), (k, v)                           # think
 
 class GPT(nn.Module):
     def __init__(s, vocab, d, layers, heads, ctx):
-        super().__init__(); s.ctx = ctx
-        s.tok = nn.Embedding(vocab, d); s.pos = nn.Embedding(ctx, d)
-        s.blocks = nn.ModuleList(Block(d, heads) for _ in range(layers))
-        for p in s.parameters(): nn.init.normal_(p, std=.08)
-    def forward(s, i):
-        x = s.tok(i) + s.pos.weight[:i.shape[1]]
-        for b in s.blocks: x = b(x)
-        return norm(x) @ s.tok.weight.T                               # score every column
+        super().__init__(); s.tok = nn.Embedding(vocab, d)
+        s.blocks = nn.ModuleList(Block(d, heads, ctx) for _ in range(layers))
+        for n, p in s.named_parameters():
+            if "far" not in n: nn.init.normal_(p, std=.08)
+    def forward(s, i, past=None):
+        x, notes = s.tok(i), []
+        for n, b in enumerate(s.blocks): x, keep = b(x, past and past[n]); notes.append(keep)
+        return norm(x) @ s.tok.weight.T, notes                        # score every column
 
 SIZES = {  # name: width, layers, heads, columns of memory
-    "goldfish": (16, 1, 2, 1),
-    "tiny":     (8, 1, 2, 48),
-    "small":    (16, 1, 2, 48),
-    "big":      (24, 2, 4, 48),
+    "goldfish": (24, 1, 2, 1),
+    "tiny":     (16, 1, 2, 96),
+    "small":    (24, 2, 4, 96),
+    "big":      (48, 3, 4, 96),
 }
 
 # ---------- 3. Train, imagine, export ----------
+OPENING = 48                                           # every dream begins with the same real columns
 WEB = pathlib.Path(__file__).with_name("web")
-SAVE_AT = [0, 50, 100, 200, 400, 700, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000]
+SAVE_AT = [0, 100, 400, 1000, 1500, 2000, 3000, 6000]
 
 def dataset():
     rng = random.Random(1); worlds = [level(rng, 400) for _ in range(3000)]
@@ -115,20 +149,20 @@ def dataset():
 
 @torch.no_grad()
 def imagine(m, start, n, worlds, temp=.8):
-    x = torch.tensor(start).repeat(worlds, 1)
+    """Dream `worlds` levels at once, n columns each."""
+    x = torch.tensor(start).repeat(worlds, 1); out, past = [x], None
     for _ in range(n):
-        p = F.softmax(m(x[:, -m.ctx:])[:, -1] / temp, -1)
-        x = torch.cat([x, torch.multinomial(p, 1)], 1)
-    return x.tolist()
+        z, past = m(x, past); x = torch.multinomial(F.softmax(z[:, -1] / temp, -1), 1); out.append(x)
+    return torch.cat(out, 1).tolist()
 
 def score(m, vocab, start, each=500):
-    """Let the model write 40 levels, then count the rules it broke."""
-    tot, doors, cols = {}, 0, 0
-    for w in imagine(m, start[-m.ctx:], each, 40):
-        w = [vocab[i] for i in w[m.ctx:]]; b, dn = broken(w); doors += dn; cols += len(w)
-        for k in b: tot[k] = tot.get(k, 0) + b[k]
-    return dict(breaks=round(sum(tot.values()) / cols * 1000, 1), doors=doors, kinds=tot,
-        wrong_doors=round(100 * tot["door"] / doors, 1) if doors else None)
+    """Let the model write 40 dreams, then count the rules it broke."""
+    tot = {r: [0, 0] for r in RULES}
+    for w in imagine(m, start, each, 40):
+        for r, (bad, all) in broken([vocab[i] for i in w]).items(): tot[r][0] += bad; tot[r][1] += all
+    given = broken([vocab[i] for i in start])         # the opening is not the model's own work
+    for r in RULES: tot[r][1] -= 40 * given[r][1]
+    return dict(breaks=round(sum(b for b, _ in tot.values()) / (40 * each) * 1000, 1), rules=tot)
 
 def pack(t):
     t = t.detach().float(); s = t.abs().max().item() / 32767
@@ -138,23 +172,24 @@ def pack(t):
 @torch.no_grad()
 def export(m, start):
     """Weights, plus one set of scores so the browser copy can be checked."""
-    return dict(tok=pack(m.tok.weight), pos=pack(m.pos.weight),
-        blocks=[{k: pack(getattr(b, k).weight) for k in ("qkv", "out", "up", "down")} for b in m.blocks],
-        check=[round(q, 4) for q in m(torch.tensor([start[-m.ctx:]]))[0, -1].tolist()])
+    return dict(tok=pack(m.tok.weight),
+        blocks=[dict(far=pack(b.far), **{k: pack(getattr(b, k).weight) for k in ("qkv", "out", "up", "down")}) for b in m.blocks],
+        check=[round(q, 4) for q in m(torch.tensor([start]))[0][0, -1].tolist()])
 
 def train_one(job):
     """Train one model from nothing. Each runs in its own process, on one CPU core."""
     name, (d, L, H, ctx), steps, seed, save_at = job
     torch.set_num_threads(1)                          # models this small gain nothing from more
-    vocab, train, val = dataset(); start = val[0][:48].tolist(); torch.manual_seed(seed)
+    vocab, train, val = dataset(); start = val[0][:OPENING].tolist(); torch.manual_seed(seed)
     m = GPT(len(vocab), d, L, H, ctx); n = sum(p.numel() for p in m.parameters())
-    opt = torch.optim.AdamW(m.parameters(), 1e-2, weight_decay=.01, betas=(.9, .98))
-    sch = torch.optim.lr_scheduler.OneCycleLR(opt, 1e-2, total_steps=steps, pct_start=.1)
-    B = 64 if ctx > 1 else 3072
+    lr = 1e-2 if d < 40 else 6e-3
+    opt = torch.optim.AdamW(m.parameters(), lr, weight_decay=.01, betas=(.9, .98))
+    sch = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=steps, pct_start=.1)
+    B, T = 32, 144                                    # longer than the memory, so it learns to let go
     def batch(src):
-        r = torch.randint(len(src), (B, 1)); c = torch.randint(400 - ctx, (B, 1)) + torch.arange(ctx + 1)
+        r = torch.randint(len(src), (B, 1)); c = torch.randint(400 - T, (B, 1)) + torch.arange(T + 1)
         z = src[r, c]; return z[:, :-1], z[:, 1:]
-    def loss(z): return F.cross_entropy(m(z[0]).flatten(0, 1), z[1].flatten())
+    def loss(z): return F.cross_entropy(m(z[0])[0].flatten(0, 1), z[1].flatten())
     def report(each=500):
         with torch.no_grad(): v = sum(loss(batch(val)).item() for _ in range(30)) / 30
         return dict(loss=round(v, 3), **score(m, vocab, start, each))
@@ -167,8 +202,8 @@ def train_one(job):
         nn.utils.clip_grad_norm_(m.parameters(), 1.); opt.step(); sch.step()
         if s % 1000 == 0: print(f"  {name:9s} step {s:5d}  loss {l.item():.3f}", flush=True)
     t = time.time() - t; r = report()
-    print(f"{name}: {n:,} parameters, {t:.0f}s, held-out loss {r['loss']}, "
-          f"rule breaks per 1,000 columns: {r['breaks']}, wrong doors: {r['wrong_doors']}% of {r['doors']}", flush=True)
+    print(f"{name}: {n:,} parameters, {t:.0f}s, held-out loss {r['loss']}, rule breaks per 1,000 columns: {r['breaks']}\n   ",
+          ", ".join(f"{k} {b}/{a}" for k, (b, a) in r["rules"].items()), flush=True)
     return name, dict(d=d, heads=H, ctx=ctx, params=n, **r, **export(m, start)), saved
 
 def run(jobs, workers):
@@ -192,7 +227,7 @@ def main():
     for name, model, saved in run(jobs, a.jobs):
         models[name] = model
         if saved: write("learning.js", "LEARNING", saved)
-    write("weights.js", "DATA", dict(vocab=vocab, start=val[0][:48].tolist(),
+    write("weights.js", "DATA", dict(vocab=vocab, start=val[0][:OPENING].tolist(),
         models={n: models[n] for n in SIZES if n in models}))
     print(f"\nDone in {time.time() - t:.0f}s. Open web/index.html in a browser.")
 

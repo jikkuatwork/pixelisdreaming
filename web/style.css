@@ -1,87 +1,88 @@
-@font-face{font-family:"Pixelify Sans";src:url(fonts/pixelify.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Jersey 10";src:url(fonts/jersey.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Atkinson Hyperlegible";src:url(fonts/atkinson-400.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Atkinson Hyperlegible";src:url(fonts/atkinson-700.woff2) format("woff2");font-weight:700;font-display:swap}
 
-/* The page is the ground under the game. Each section is a deeper layer of soil. */
+/* Pixel's bedroom at night. The game is the dream above the bed. */
 :root{
   color-scheme:dark;
-  --ink:#2a1636;--cream:#fdf1da;--gold:#ffcf5a;--pink:#ff7f9c;--teal:#5fd9c8;
-  --soil:#8c3b4a;--soil2:#6d2a41;--sky-text:#2a1636;
-  --pixel:"Pixelify Sans",ui-monospace,monospace;
+  --night:#241a52;--deep:#1a1240;--ink:#2a1636;--cream:#fdf1da;--moon:#ffe27a;--pink:#ff9ac1;--teal:#5fd9c8;--sky-text:#2a1636;
+  --pixel:"Jersey 10",ui-monospace,monospace;
 }
-*{box-sizing:border-box;min-width:0;font-variant-ligatures:none!important}
-body{margin:0;background:var(--ink);color:var(--cream);font:19px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(var(--night),var(--deep) 2400px);color:var(--cream);font:19px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
 .wrap{width:min(1080px,100% - 40px);margin-inline:auto}
-h1,h2,h3{font-family:var(--pixel);font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
-h2{font-size:clamp(34px,5vw,56px);margin-bottom:18px}
-h3{font-size:26px;margin:44px 0 10px}
-p{margin:0 0 16px;max-width:62ch;text-wrap:pretty}
+h1,h2{font-family:var(--pixel);font-weight:400;line-height:.92;text-wrap:balance;margin:0}
+h2{font-size:clamp(46px,6.4vw,76px);margin-bottom:18px;color:var(--moon)}
+p{margin:0 0 16px;max-width:60ch;text-wrap:pretty}
 canvas{display:block;image-rendering:pixelated}
-.gold{color:var(--gold);font-weight:700}.teal{color:var(--teal);font-weight:700}
+.gold{color:#ffcf5a;font-weight:700}.teal{color:var(--teal);font-weight:700}
 .small{font-size:16px;margin-top:22px}
 
-header{position:relative;height:clamp(480px,82svh,860px);background:#ffb070}
+header{position:relative;height:clamp(480px,80svh,840px);background:#ffb070}
+header::after{content:"";position:absolute;inset:auto 0 -1px;height:24px;background:var(--night);pointer-events:none;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='288' height='24' shape-rendering='crispEdges'%3E%3Cpath d='M0 6h24v6h12v6h72v-6h12V6h36v6h12v6h84v-6h12V6h24v18H0z'/%3E%3C/svg%3E") repeat-x 50% 0/288px 24px}
 #game{width:100%;height:100%;cursor:pointer;touch-action:manipulation}
-.title{position:absolute;inset:0 0 auto;padding:clamp(20px,4svh,48px) max(20px,(100vw - 1080px)/2) 0;color:var(--sky-text);pointer-events:none;transition:color .4s}
-h1{font-size:clamp(38px,6.6vw,84px);max-width:13em}
-.title p{font-size:clamp(18px,1.9vw,23px);line-height:1.4;margin:12px 0 0;max-width:36em}
-#say{position:absolute;left:0;right:0;bottom:10px;margin:0 auto;width:fit-content;max-width:92%;padding:4px 12px;background:var(--ink);font-weight:700;pointer-events:none}
+.title{position:absolute;inset:0 0 auto;padding:clamp(16px,3.4svh,40px) max(20px,(100vw - 1080px)/2) 0;color:var(--sky-text);pointer-events:none;transition:color .4s}
+h1{font-size:clamp(54px,8.4vw,116px)}
+.title p{font-size:clamp(18px,1.9vw,23px);line-height:1.4;margin:10px 0 0;max-width:34em}
+#say{position:absolute;left:0;right:0;top:40%;margin:0 auto;width:fit-content;max-width:92%;padding:4px 14px 7px;background:var(--ink);font:26px/1.1 var(--pixel);pointer-events:none}
 #say:empty{display:none}
 
-button,.button{display:inline-block;font:700 18px/1.2 "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--ink);background:var(--cream);border:0;border-radius:0;min-height:48px;padding:13px 18px;cursor:pointer;text-decoration:none;box-shadow:0 5px 0 #0005}
-button:active,.button:active{transform:translateY(4px);box-shadow:0 1px 0 #0005}
-button[aria-pressed=true]{background:var(--gold)}
+button,.button{display:inline-block;font:26px/1 var(--pixel);color:var(--ink);background:var(--cream);border:0;border-radius:0;min-height:48px;padding:9px 18px 12px;cursor:pointer;text-decoration:none;box-shadow:0 5px 0 #0006}
+button:active,.button:active{transform:translateY(4px);box-shadow:0 1px 0 #0006}
+button[aria-pressed=true]{background:var(--moon)}
 button.hot{background:#c2214f;color:#fff}
 button:disabled{cursor:default}
-:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
-a{color:var(--gold)}a.button{color:var(--ink);background:var(--gold)}
-
-.controls{background:var(--soil);padding:20px 0 60px;transition:background .4s}
-.controls .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+:focus-visible{outline:3px solid var(--moon);outline-offset:4px}
+a.button{background:var(--moon)}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 0 0}
 #jump{flex:0 1 150px}
-.score{margin:0 0 0 auto;font:600 19px/1.3 var(--pixel);display:flex;flex-wrap:wrap;gap:4px 20px}
+.score{margin:0 0 0 auto;font:26px/1.1 var(--pixel);display:flex;flex-wrap:wrap;gap:4px 20px;max-width:none}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0 0}
 
-section{position:relative;padding:52px 0 104px;background:var(--layer)}
-section::before{content:"";position:absolute;inset:-15px 0 auto;height:16px;background:var(--layer);
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M0 16V8h16V4h24v8h16V8h24V0h24v8h16v4h24V4h16v8h16V8h16v8z'/%3E%3C/svg%3E") repeat-x 0 0/192px 16px}
-.s1{--layer:#6d2a41}.s2{--layer:#5c2242}.s3{--layer:#4b1c41}.s4{--layer:#3b1a3e}.s5{--layer:#2a1636}.s6{--layer:#1b0d26}
+section{padding:70px 0}
+.bedroom{padding-top:26px}
+.two{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:end}
+#bed{width:100%}
 
 .strip{width:100%;height:auto;margin:26px 0 20px}
 .tiles{display:flex;margin:28px 0 24px;overflow:hidden;justify-content:flex-end}
 .tiles figure{flex:0 0 62px;margin:0;text-align:center}
-.tiles b{display:block;height:44px;font:500 17px/44px var(--pixel);white-space:nowrap}
+.tiles b{display:block;height:40px;font:400 24px/36px var(--pixel);white-space:nowrap}
 .tiles canvas{width:62px}
-.tiles figcaption{font:500 16px/1.1 var(--pixel);padding-top:9px;height:46px}
-.tiles .new b,.tiles .new figcaption{color:var(--gold)}
+.tiles figcaption{font:21px/.95 var(--pixel);padding-top:8px;height:52px;color:#cbbdf2}
+.tiles .new b,.tiles .new figcaption{color:var(--moon)}
 @media (prefers-reduced-motion:no-preference){.tiles .new canvas{animation:drop .32s steps(6)}@keyframes drop{from{transform:translateY(-60px);opacity:0}}}
 
 #options{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:720px}
-#options button{display:grid;justify-items:center;gap:8px;padding:12px 6px;font:600 19px/1.1 var(--pixel);align-content:start}
-#options canvas{width:48px}
+#options button{display:grid;justify-items:center;gap:6px;padding:12px 6px;font-size:25px;line-height:1;align-content:start}
+#options canvas{width:64px}
 #options span{min-height:24px}
-#options .mine{background:var(--gold)}
+#options .mine{background:var(--moon)}
 #options i{display:block;width:100%;height:10px;background:#2a163633}#options i b{display:block;height:100%;background:#c2214f}
 #verdict{min-height:3.1em;margin-top:18px}
 
-.slider{position:relative}
-#curve{width:100%;height:120px}
-#step{width:100%;height:48px;margin:0;accent-color:var(--gold);cursor:pointer}
-#learn-note{min-height:4.7em}
+#step{appearance:none;width:100%;height:56px;margin:0;background:linear-gradient(#5b4aa8,#5b4aa8) center/100% 8px no-repeat;cursor:pointer}
+#step::-webkit-slider-thumb{appearance:none;width:48px;height:48px;border:0;background:var(--thumb) center/contain no-repeat;image-rendering:pixelated}
+#step::-moz-range-thumb{width:48px;height:48px;border:0;border-radius:0;background:var(--thumb) center/contain no-repeat;image-rendering:pixelated}
+#learn-note{min-height:4.7em}#learn-note strong{font:400 32px/1.1 var(--pixel);color:var(--moon)}
+#moment-note{min-height:3.1em}
 
 #brains{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:26px 0 0;max-width:860px}
-#brains button{text-align:left;display:grid;gap:2px}
-#brains strong{font:600 23px/1.1 var(--pixel)}#brains span{font-weight:400;font-size:16px}
-#door-note{min-height:3.1em}
+#brains button{text-align:left}#brains span{display:block;font:16px/1.3 "Atkinson Hyperlegible",sans-serif}
+#rules{display:grid;grid-template-columns:auto 1fr auto;gap:12px 18px;align-items:center;max-width:860px;margin:32px 0 28px}
+#rules dt{font:26px/1 var(--pixel)}#rules dd{margin:0}#rules .bar{height:22px;background:#0004}#rules .bar i{display:block;height:100%;background:var(--pink);transition:width .4s}
+#rules .num{font:26px/1 var(--pixel);text-align:right;min-width:5.2em}
 
-#dots{width:100%;max-width:984px;margin:28px 0}
-pre{background:#0004;padding:20px;overflow-x:auto;font-size:16px;line-height:1.7;max-width:720px;margin:0 0 20px}
+#dots{width:100%;margin:28px 0}
+pre{background:#0005;padding:20px;overflow-x:auto;font-size:16px;line-height:1.7;max-width:720px;margin:0 0 20px}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
 
-@media (max-width:600px){
-  body{font-size:18px}section{padding:40px 0 80px}
-  .controls .wrap{gap:10px}.controls button{flex:1 1 28%;padding-inline:8px}.score{margin:6px 0 0}
+@media (max-width:700px){
+  body{font-size:18px}section{padding:48px 0}.two{grid-template-columns:1fr;gap:26px}
+  .controls{gap:10px}.controls button{flex:1 1 28%;padding-inline:4px;white-space:nowrap;font-size:24px}.score{margin:4px 0 0}
   .tiles figure{flex-basis:58px}.tiles canvas{width:58px}
-  #options{gap:8px}#options button{font-size:17px}
-  #learn-note{min-height:6.3em}#curve{height:90px}
+  #options{gap:8px}#options button{font-size:22px}#options canvas{width:48px}
+  #learn-note{min-height:7em}#rules{gap:10px 12px}#rules dt,#rules .num{font-size:22px}#rules .num{min-width:4.4em}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

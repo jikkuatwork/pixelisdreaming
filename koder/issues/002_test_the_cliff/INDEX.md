@@ -22,6 +22,9 @@ A retrain on 2026-12-23 gave big 8 bad doors of 584 (1.4%) and small 441 of 556 
 The jump also shows in training time: 60% bad doors at step 3,000, 4% at step 4,000 (big, one seed). So
 smaller models may simply need more steps, which makes the longer-training control the key test.
 
+**2026-12-23:** the rules and model changed with issue 006. The question is now what separates Tiny (one
+layer, loses doors, weather and quests) from Small (two layers, keeps them). `sweep.py` has new sizes.
+
 ## Acceptance Criteria
 
 - [x] `sweep.py` takes seeds and reports each run, not only an average (`--seeds`, `--out`).

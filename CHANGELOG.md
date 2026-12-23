@@ -4,6 +4,13 @@ This is a concise, newest-first record of meaningful project changes. Keep
 umbrella milestones rather than mirroring every commit. Current readiness belongs
 in `koder/STATE.md`, live Git state, and current validation.
 
+## 2026-12-23 — Pixel is dreaming
+
+- Renamed from Scrollbrain. The site and film are now told as the dream of a small AI called Pixel.
+- New world: weather, lightning, fireballs, portals, a sword, a dragon and a princess.
+- New model: 65,616 parameters, 96 columns of memory, and running notes instead of rereading.
+- The browser and Python rule checkers are now tested against each other.
+
 ## 2026-12-23 — Site, faster training and open source
 
 - The game became a plain web page in `web/` that explains the model as you scroll down.

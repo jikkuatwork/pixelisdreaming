@@ -24,3 +24,8 @@ Two keys held at once, or doors that open in reverse order. Choose after 002, so
 - [ ] The rule is in `level()`, `broken()` and `inspect()`, and the checkers agree.
 - [ ] The smallest size that learns it is reported across several seeds.
 - [ ] The level stays playable.
+
+## Note
+
+2026-12-23: portals, thunder, weather and the sword-dragon-princess quest landed with issue 006. Two keys at
+once and reverse-order doors are still open.

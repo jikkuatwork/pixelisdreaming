@@ -1,7 +1,9 @@
 {
-  "name": "scrollbrain",
-  "version": "0.1.0",
-  "title": "Scrollbrain",
-  "description": "An endless side-scroller invented live by a tiny language model.",
-  "web": { "spa": false }
+  "name": "pixelisdreaming",
+  "version": "0.2.0",
+  "title": "Pixel is dreaming",
+  "description": "A very small AI dreams up a game in its sleep. Come and play in its dream.",
+  "web": {
+    "spa": false
+  }
 }

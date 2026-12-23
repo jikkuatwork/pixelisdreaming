@@ -1,32 +1,35 @@
 ---
-updated_at: "23 Dec 2026 | 02:15 PM IST"
+updated_at: "23 Dec 2026 | 06:15 PM IST"
 ---
 
 # Koder State
 
-Scrollbrain: an endless side-scroller whose level is generated live by a tiny GPT.
-`README.md` owns how it works, file roles, traps and results. This file is the handoff.
+Pixel is dreaming (first called Scrollbrain; the local folder still is): a tiny GPT called Pixel dreams an
+endless side-scroller. `README.md` owns how it works, file roles, traps and results. This file is the handoff.
 
 ## Past
 
-- 23 Dec 2026: koder-pattern set up; parallel training; site with a live explanation; video; open-sourced.
+- 23 Dec 2026: koder-pattern, parallel training, first site and two videos, open-sourced as Scrollbrain.
+- 23 Dec 2026: retold as Pixel's dream: richer rules, bigger brain, new site, new film, new name.
 
 ## Present
 
-- Live: scrollbrain.zyt.app. Code: github.com/jikkuatwork/scrollbrain (public, MIT; `koder/` is public too).
-- Deploy: `holm @zyt app deploy . --spec-v1 --host scrollbrain.zyt.app --force` (only `web/` is served).
-- Video: `python video/render.py` writes `video/scrollbrain.mp4` (not in Git).
-- Test: `uv run --no-project --with playwright==1.58.0 python test_game.py`.
+- Live: pixelisdreaming.zyt.app (`holm_app_NOT4JDfBUbzI`). Code: github.com/jikkuatwork/pixelisdreaming (public).
+- Deploy: `holm @zyt app deploy . --spec-v1 --host pixelisdreaming.zyt.app --force` (only `web/` is served).
+- scrollbrain.zyt.app redirects there, from the small app in `koder/ops/old_address/`.
+- Film: `python video/render.py --seed 592` writes `video/pixel.mp4` (not in Git; copy in `~/scrap/`).
+- Test: `TORCH_PYTHON=$(python3 -c 'import sys;print(sys.executable)') uv run --no-project --with playwright==1.58.0 python test_game.py`
 
 | Issue | Pri | Status | What |
 | --- | --- | --- | --- |
 | 001_fast_safe_loop | P1 | resolved | Parallel training, no rebuild for page edits |
 | 003_watch_it_learn | P2 | resolved | Training slider on the site |
-| 006_pixel_is_dreaming | P1 | open | Rename, richer world, told by Pixel; awaiting owner on name |
-| 002_test_the_cliff | P1 | open | Seeds and controls for the door rule |
+| 006_pixel_is_dreaming | P1 | resolved | New world, brain, site, film and name |
+| 002_test_the_cliff | P1 | open | What lets Small follow stories when Tiny can't? |
 | 005_mac_baseline | P2 | open | Run it on an M4 Air; play it on a phone |
-| 004_harder_memory_rule | P3 | open | After 002 |
+| 004_harder_memory_rule | P3 | open | Two keys at once, reverse-order doors |
 
 ## Future
 
-- 006 is the main direction. 002 still matters: the site and README call the sudden jump a clue, because each size was trained once.
+- Owner reviews the site and film, then posts the tweet.
+- Then 002: five seeds per size.
