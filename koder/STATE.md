@@ -22,10 +22,11 @@ Scrollbrain: an endless side-scroller whose level is generated live by a tiny GP
 | --- | --- | --- | --- |
 | 001_fast_safe_loop | P1 | resolved | Parallel training, no rebuild for page edits |
 | 003_watch_it_learn | P2 | resolved | Training slider on the site |
+| 006_pixel_is_dreaming | P1 | open | Rename, richer world, told by Pixel; awaiting owner on name |
 | 002_test_the_cliff | P1 | open | Seeds and controls for the door rule |
 | 005_mac_baseline | P2 | open | Run it on an M4 Air; play it on a phone |
 | 004_harder_memory_rule | P3 | open | After 002 |
 
 ## Future
 
-- 002 next: the site and README call the sudden jump a clue, because each size was trained once.
+- 006 is the main direction. 002 still matters: the site and README call the sudden jump a clue, because each size was trained once.

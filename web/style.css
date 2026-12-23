@@ -9,7 +9,7 @@
   --soil:#8c3b4a;--soil2:#6d2a41;--sky-text:#2a1636;
   --pixel:"Pixelify Sans",ui-monospace,monospace;
 }
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;font-variant-ligatures:none!important}
 body{margin:0;background:var(--ink);color:var(--cream);font:19px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
 .wrap{width:min(1080px,100% - 40px);margin-inline:auto}
 h1,h2,h3{font-family:var(--pixel);font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
