@@ -18,5 +18,5 @@ Never run on the target machine, and "CPU beats GPU" is an assumption there.
 ## Acceptance Criteria
 
 - [ ] Owner runs `python train.py` on the Mac; time and scores recorded here.
-- [ ] `play.html` played on the Mac and a phone; feel issues noted.
+- [ ] `web/index.html` played on the Mac and a phone; feel issues noted.
 - [ ] Optional: `mps` timed against CPU.

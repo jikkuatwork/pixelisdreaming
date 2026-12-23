@@ -1,5 +1,5 @@
 ---
-status: open
+status: resolved
 priority: P1
 created: 2026-12-23
 updated: 2026-12-23
@@ -28,12 +28,20 @@ Measured 2026-12-23 on the 6-core Linux VM, with other load on the machine (trea
 
 ## Acceptance Criteria
 
-- [ ] `train.py --build` rebuilds `play.html` from the existing `weights.json` without training.
-- [ ] `--only` keeps the other sizes already in `weights.json`.
-- [ ] One thread per model, sizes trained in parallel; full run time recorded before and after.
-- [ ] `test_game.py` passes; scores stay close to the README table.
-- [ ] `train.py` stays short and readable.
+- [x] `train.py --build` rebuilds `play.html` from the existing `weights.json` without training.
+- [x] `--only` keeps the other sizes already in `weights.json`.
+- [x] One thread per model, sizes trained in parallel; full run time recorded before and after.
+- [x] `test_game.py` passes; scores stay close to the README table.
+- [x] `train.py` stays short and readable.
 
 ## Non-Goals
 
 - GPU support, a build system, or splitting `train.py` into a package.
+
+## Resolution
+
+2026-12-23. No `--build` was needed: the page is now plain files in `web/` that load the weights
+from their own generated file, so editing the game never touches training. `--only` keeps the other
+sizes. Sizes train side by side, one thread each. Full run: 602 s including 14 scored snapshots, on a
+VM at load 20 to 40, against 528 s before without snapshots on a quieter machine. The gain has not
+been measured on an idle machine.

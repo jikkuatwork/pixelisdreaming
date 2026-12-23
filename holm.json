@@ -1,0 +1,7 @@
+{
+  "name": "scrollbrain",
+  "version": "0.1.0",
+  "title": "Scrollbrain",
+  "description": "An endless side-scroller invented live by a tiny language model.",
+  "web": { "spa": false }
+}

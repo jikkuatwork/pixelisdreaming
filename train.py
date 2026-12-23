@@ -1,13 +1,16 @@
 """Tiny world model: a GPT whose words are columns of a side-scrolling level.
 
-  pip install torch
-  python train.py              train all four sizes, write weights.json
-  python train.py --only small train one size
+  pip install torch numpy
+  python train.py              train all four sizes, then open web/index.html
+  python train.py --only big   retrain one size and keep the others
   python train.py --steps 500  stop early and see how rough it is
 
-If game.html is in the same folder, it also writes play.html with your weights inside.
+Writes web/weights.js (the finished models) and web/learning.js (the big model,
+saved as it learned). Editing the page never needs a retrain.
 """
-import argparse, base64, json, math, os, random, time
+import argparse, base64, json, os, pathlib, random, time
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 import torch, torch.nn as nn, torch.nn.functional as F
 
 # ---------- 1. The training data: levels from a simple rule book ----------
@@ -101,64 +104,96 @@ SIZES = {  # name: width, layers, heads, columns of memory
 }
 
 # ---------- 3. Train, imagine, export ----------
+WEB = pathlib.Path(__file__).with_name("web")
+SAVE_AT = [0, 50, 100, 200, 400, 700, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000]
+
+def dataset():
+    rng = random.Random(1); worlds = [level(rng, 400) for _ in range(3000)]
+    vocab = sorted({c for w in worlds for c in w}); ix = {c: i for i, c in enumerate(vocab)}
+    data = torch.tensor([[ix[c] for c in w] for w in worlds])
+    return vocab, data[:-150], data[-150:]            # the last 150 worlds are never trained on
+
 @torch.no_grad()
-def imagine(m, start, n, worlds, dev, temp=.8):
-    x = torch.tensor(start, device=dev).repeat(worlds, 1)
+def imagine(m, start, n, worlds, temp=.8):
+    x = torch.tensor(start).repeat(worlds, 1)
     for _ in range(n):
         p = F.softmax(m(x[:, -m.ctx:])[:, -1] / temp, -1)
         x = torch.cat([x, torch.multinomial(p, 1)], 1)
     return x.tolist()
 
+def score(m, vocab, start, each=500):
+    """Let the model write 40 levels, then count the rules it broke."""
+    tot, doors, cols = {}, 0, 0
+    for w in imagine(m, start[-m.ctx:], each, 40):
+        w = [vocab[i] for i in w[m.ctx:]]; b, dn = broken(w); doors += dn; cols += len(w)
+        for k in b: tot[k] = tot.get(k, 0) + b[k]
+    return dict(breaks=round(sum(tot.values()) / cols * 1000, 1), doors=doors, kinds=tot,
+        wrong_doors=round(100 * tot["door"] / doors, 1) if doors else None)
+
 def pack(t):
-    t = t.detach().cpu().float(); s = t.abs().max().item() / 32767
+    t = t.detach().float(); s = t.abs().max().item() / 32767
     return dict(shape=list(t.shape), scale=s,
         data=base64.b64encode((t / s).round().short().numpy().astype("<i2").tobytes()).decode())
 
+@torch.no_grad()
+def export(m, start):
+    """Weights, plus one set of scores so the browser copy can be checked."""
+    return dict(tok=pack(m.tok.weight), pos=pack(m.pos.weight),
+        blocks=[{k: pack(getattr(b, k).weight) for k in ("qkv", "out", "up", "down")} for b in m.blocks],
+        check=[round(q, 4) for q in m(torch.tensor([start[-m.ctx:]]))[0, -1].tolist()])
+
+def train_one(job):
+    """Train one model from nothing. Each runs in its own process, on one CPU core."""
+    name, (d, L, H, ctx), steps, seed, save_at = job
+    torch.set_num_threads(1)                          # models this small gain nothing from more
+    vocab, train, val = dataset(); start = val[0][:48].tolist(); torch.manual_seed(seed)
+    m = GPT(len(vocab), d, L, H, ctx); n = sum(p.numel() for p in m.parameters())
+    opt = torch.optim.AdamW(m.parameters(), 1e-2, weight_decay=.01, betas=(.9, .98))
+    sch = torch.optim.lr_scheduler.OneCycleLR(opt, 1e-2, total_steps=steps, pct_start=.1)
+    B = 64 if ctx > 1 else 3072
+    def batch(src):
+        r = torch.randint(len(src), (B, 1)); c = torch.randint(400 - ctx, (B, 1)) + torch.arange(ctx + 1)
+        z = src[r, c]; return z[:, :-1], z[:, 1:]
+    def loss(z): return F.cross_entropy(m(z[0]).flatten(0, 1), z[1].flatten())
+    def report(each=500):
+        with torch.no_grad(): v = sum(loss(batch(val)).item() for _ in range(30)) / 30
+        return dict(loss=round(v, 3), **score(m, vocab, start, each))
+    saved, t = [], time.time()
+    for s in range(steps + 1):
+        if s in save_at:
+            with torch.random.fork_rng(): saved.append(dict(step=s, **report(250), **export(m, start)))
+        if s == steps: break
+        l = loss(batch(train)); opt.zero_grad(); l.backward()
+        nn.utils.clip_grad_norm_(m.parameters(), 1.); opt.step(); sch.step()
+        if s % 1000 == 0: print(f"  {name:9s} step {s:5d}  loss {l.item():.3f}", flush=True)
+    t = time.time() - t; r = report()
+    print(f"{name}: {n:,} parameters, {t:.0f}s, held-out loss {r['loss']}, "
+          f"rule breaks per 1,000 columns: {r['breaks']}, wrong doors: {r['wrong_doors']}% of {r['doors']}", flush=True)
+    return name, dict(d=d, heads=H, ctx=ctx, params=n, **r, **export(m, start)), saved
+
+def run(jobs, workers):
+    with ProcessPoolExecutor(min(workers, len(jobs)), get_context("spawn")) as pool:
+        yield from pool.map(train_one, jobs)
+
+def write(file, name, value): (WEB / file).write_text(f"const {name}={json.dumps(value)};\n")
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--steps", type=int, default=6000); ap.add_argument("--only")
-    a = ap.parse_args(); rng = random.Random(1); torch.manual_seed(1)
-    # For models this small the CPU usually beats the GPU: there is too little work to ship over.
-    dev = "cpu"
-    worlds = [level(rng, 400) for _ in range(3000)]
-    vocab = sorted({c for w in worlds for c in w}); ix = {c: i for i, c in enumerate(vocab)}
-    data = torch.tensor([[ix[c] for c in w] for w in worlds]); train, val = data[:-150], data[-150:]
-    print(f"{data.numel():,} columns of training data, {len(vocab)} kinds of column\n")
-    result = dict(vocab=vocab, models={})
-    for name, (d, L, H, ctx) in SIZES.items():
-        if a.only and name != a.only: continue
-        m = GPT(len(vocab), d, L, H, ctx).to(dev); n = sum(p.numel() for p in m.parameters())
-        opt = torch.optim.AdamW(m.parameters(), 1e-2, weight_decay=.01, betas=(.9, .98))
-        sch = torch.optim.lr_scheduler.OneCycleLR(opt, 1e-2, total_steps=a.steps, pct_start=.1)
-        B = 64 if ctx > 1 else 3072
-        def batch(src):
-            r = torch.randint(len(src), (B, 1)); c = torch.randint(400 - ctx, (B, 1)) + torch.arange(ctx + 1)
-            z = src[r, c].to(dev); return z[:, :-1], z[:, 1:]
-        def loss(z): return F.cross_entropy(m(z[0]).flatten(0, 1), z[1].flatten())
-        print(f"{name}: {n:,} parameters"); t = time.time()
-        for s in range(a.steps):
-            l = loss(batch(train)); opt.zero_grad(); l.backward()
-            nn.utils.clip_grad_norm_(m.parameters(), 1.); opt.step(); sch.step()
-            if s % 1000 == 0: print(f"  step {s:5d}  loss {l.item():.3f}")
-        t = time.time() - t
-        with torch.no_grad(): v = sum(loss(batch(val)).item() for _ in range(30)) / 30
-        tot, doors, cols = {}, 0, 0
-        for w in imagine(m, val[0][:ctx].tolist(), 500, 40, dev):
-            w = [vocab[i] for i in w[ctx:]]; b, dn = broken(w); doors += dn; cols += len(w)
-            for k in b: tot[k] = tot.get(k, 0) + b[k]
-        per = sum(tot.values()) / cols * 1000
-        print(f"  {t:.0f}s, held-out loss {v:.3f}, rule breaks per 1,000 columns: {per:.1f}  {tot}, {doors} doors\n")
-        result["models"][name] = dict(d=d, heads=H, ctx=ctx, params=n, loss=round(v, 3), breaks=round(per, 1),
-            wrong_doors=round(100 * tot["door"] / max(doors, 1)), tok=pack(m.tok.weight), pos=pack(m.pos.weight),
-            blocks=[{k: pack(getattr(b, k).weight) for k in ("qkv", "out", "up", "down")} for b in m.blocks])
-        # Opening columns for the game, plus reference numbers so the browser copy can be checked
-        z = val[0][:48][None]; result["check"] = dict(model=name, ids=z[0].tolist(),
-            logits=[round(q, 4) for q in m(z[:, -ctx:])[0, -1].tolist()])
-    json.dump(result, open("weights.json", "w"))
-    if os.path.exists("game.html"):
-        page = open("game.html", encoding="utf8").read()
-        A, Z = "/*WEIGHTS*/", "/*END*/"; i, j = page.index(A) + len(A), page.index(Z)
-        open("play.html", "w", encoding="utf8").write(page[:i] + json.dumps(result) + page[j:])
-        print("Wrote play.html. Open it in a browser.")
+    ap.add_argument("--steps", type=int, default=6000); ap.add_argument("--only", choices=SIZES)
+    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1), help="models to train at once")
+    a = ap.parse_args(); t = time.time(); vocab, train, val = dataset(); models = {}
+    print(f"{train.numel() + val.numel():,} columns of data, {len(vocab)} kinds of column\n")
+    if a.only and (WEB / "weights.js").exists():      # keep the other sizes, unless the rules changed
+        old = json.loads((WEB / "weights.js").read_text()[len("const DATA="):-2])
+        if old["vocab"] == vocab: models = old["models"]
+        else: print("The kinds of column have changed, so the other sizes were dropped. Retrain them all.\n")
+    names = [a.only] if a.only else sorted(SIZES, key=lambda n: n != "big")   # slowest first
+    jobs = [(n, SIZES[n], a.steps, 1, SAVE_AT if n == "big" else []) for n in names]
+    for name, model, saved in run(jobs, a.jobs):
+        models[name] = model
+        if saved: write("learning.js", "LEARNING", saved)
+    write("weights.js", "DATA", dict(vocab=vocab, start=val[0][:48].tolist(),
+        models={n: models[n] for n in SIZES if n in models}))
+    print(f"\nDone in {time.time() - t:.0f}s. Open web/index.html in a browser.")
 
 if __name__ == "__main__": main()

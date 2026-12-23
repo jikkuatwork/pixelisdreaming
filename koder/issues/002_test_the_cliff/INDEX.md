@@ -19,9 +19,12 @@ Bad doors fall from about 76% at 9,380 parameters to 3% at 12,792. That is one s
 
 A retrain on 2026-12-23 gave big 8 bad doors of 584 (1.4%) and small 441 of 556 (79%). Same seed, so this shows the result repeats, not that it holds across seeds. Random guessing among 3 colours would be wrong about 67% of the time.
 
+The jump also shows in training time: 60% bad doors at step 3,000, 4% at step 4,000 (big, one seed). So
+smaller models may simply need more steps, which makes the longer-training control the key test.
+
 ## Acceptance Criteria
 
-- [ ] `sweep.py` takes a seed and reports each run, not only an average.
+- [x] `sweep.py` takes seeds and reports each run, not only an average (`--seeds`, `--out`).
 - [ ] 5 seeds per setting, changing one thing at a time.
 - [ ] A longer-training control for the models just below the cliff.
 - [ ] README finding rewritten to say what the data supports.

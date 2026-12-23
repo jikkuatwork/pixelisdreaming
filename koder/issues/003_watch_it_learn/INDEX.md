@@ -1,5 +1,5 @@
 ---
-status: open
+status: resolved
 priority: P2
 created: 2026-12-23
 updated: 2026-12-23
@@ -21,11 +21,17 @@ Save the big model at about 8 points, spaced more closely early on, and add a tr
 
 ## Acceptance Criteria
 
-- [ ] Moving the slider changes the brain without restarting the world.
-- [ ] The step at which doors start matching keys is visible.
-- [ ] `play.html` size recorded; it still works offline.
-- [ ] `test_game.py` passes, including the 375 px width check.
+- [x] Moving the slider changes the brain without restarting the world.
+- [x] The step at which doors start matching keys is visible.
+- [x] `play.html` size recorded; it still works offline.
+- [x] `test_game.py` passes, including the 375 px width check.
 
 ## Open Decision
 
 Owner: should the slider cover only the big model, or every size?
+
+## Resolution
+
+2026-12-23. The page has a training slider over 14 saves of the big model, and any save can be
+played in the game. It showed bad doors falling from 60% at step 3,000 to 4% at step 4,000 (one seed).
+`web/learning.js` is about 500 KB. Only the big model is covered.
