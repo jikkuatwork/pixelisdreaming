@@ -156,5 +156,5 @@ const Game = (() => {
     for (let i = 0; i < n; i++) { const x = hero.hurt; tick(1 / 60); if (hero.hurt > x && hero.hurt > .9) deaths++; }
     const r = { cols: Math.floor(hero.x) - start, deaths, breaks, coins }; mind = was; reset(); draw(); return r;
   }
-  return { use, simulate, tick, draw, manual: false, setPlay };
+  return { use, simulate, tick, draw, manual: false, setPlay, get state() { return { hero, cols, start }; } };
 })();
