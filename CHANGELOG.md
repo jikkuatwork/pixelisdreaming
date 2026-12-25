@@ -4,6 +4,12 @@ This is a concise, newest-first record of meaningful project changes. Keep
 umbrella milestones rather than mirroring every commit. Current readiness belongs
 in `koder/STATE.md`, live Git state, and current validation.
 
+## 2026-12-23 — A plan for the game that teaches
+
+- Plan 001 turns the site into ten lessons in which a visitor trains their own Pixel in the browser.
+- Measured: plain JavaScript trains the model and matches PyTorch exactly.
+- Found: the "Small" brain learns doors on only 1 seed of 3. Its size is not yet a reliable dreamer.
+
 ## 2026-12-23 — Pixel is dreaming
 
 - Renamed from Scrollbrain. The site and film are now told as the dream of a small AI called Pixel.

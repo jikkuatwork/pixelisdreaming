@@ -56,6 +56,13 @@ step 0, and 0.4 at step 6,000. The story and the lesson are then the same thing,
 
 - Settled: name, character, free tutorial, hero is the game.
 - Needs the owner: everything in the section above, and the open questions.
+- **2026-12-23: a full plan now exists**, `koder/plans/001_pixel_learns_to_dream/`. It proposes an answer
+  to every open question below (its decisions D1 to D11) and waits for the owner's yes. This proposal
+  stays a draft until then.
+- **Measured the same day**, in `koder/research/001_train_in_the_browser/`: plain JavaScript can train
+  the model, and matches PyTorch exactly. It is roughly 3 to 5 times slower than one PyTorch thread; no
+  quiet-machine, Mac or phone timing yet. **Small does not learn doors reliably**: 3 runs of 10, and 1
+  seed of 3 with `train.py`'s own schedule. The plan settles the size of the last stage first.
 
 ## Things to Find Out First
 
