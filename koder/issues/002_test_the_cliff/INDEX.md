@@ -25,6 +25,12 @@ smaller models may simply need more steps, which makes the longer-training contr
 **2026-12-23:** the rules and model changed with issue 006. The question is now what separates Tiny (one
 layer, loses doors, weather and quests) from Small (two layers, keeps them). `sweep.py` has new sizes.
 
+**2026-12-23, later:** first seeds, from `koder/research/001_train_in_the_browser/` (finding 7). Small
+(24 wide, 2 floors, 14,568 numbers) with `train.py`'s own schedule matched doors 98% of the time on
+seed 1, 38% on seed 2 and 13% on seed 3. Across four schedules, 3 of 10 two-floor runs learned doors.
+One floor did not, at width 24 (21%) or width 32 (29%). So the "Small" on the site is a lucky seed,
+and the cliff is not clean at this size. Plan 001's "Settle the last stage" runs the five-seed sweep.
+
 ## Acceptance Criteria
 
 - [x] `sweep.py` takes seeds and reports each run, not only an average (`--seeds`, `--out`).
